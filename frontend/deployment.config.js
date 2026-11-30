@@ -1,7 +1,10 @@
 const target = process.env.TARGET || "dev";
 
-let baseURL = "https://pmis-apidev.wisdomcloud.net/api/v1"; // DEV
-let siteURL = "https://pmis-apidev.wisdomcloud.net";
+// Empty means the API is reached on the web app's own origin: the dev server proxies /api to it
+// (see nitro.devProxy in nuxt.config.ts), and a reverse proxy does the same in production.
+// Set API_ORIGIN (e.g. https://api.mula.example.com) when the API lives on another origin.
+const apiOrigin = (process.env.API_ORIGIN || "").replace(/\/+$/, "");
+
 let versionDEV = "1.0.0";
 let versionSTG = "1.0.0";
 let versionUAT = "1.0.0";
@@ -9,31 +12,24 @@ let version = "";
 
 switch (target) {
    case "dev":
-      baseURL = "https://pmis-apidev.wisdomcloud.net/api/v1"; // DEV
       version = "DEV: " + versionDEV;
-      siteURL = "/";
       break;
    case "stg":
-      baseURL = "https://pmis-apistg.wisdomcloud.net/api/v1"; // STG
       version = "STG: " + versionSTG;
-      siteURL = "/";
       break;
    case "prd":
-      baseURL = ""; // PROD
       version = "PROD: " + versionUAT;
-      siteURL = "/";
       break;
    case "uat":
-      baseURL = "https://pmis-apiuat.wisdomcloud.net/api/v1"; // UAT
       version = "UAT: " + versionUAT;
-      siteURL = "";
       break;
    default:
       break;
 }
 
 export default {
-   baseURL: baseURL,
+   baseURL: `${apiOrigin}/api/v1`,
+   apiProxyTarget: process.env.API_PROXY_TARGET || "http://localhost:4100",
    version: `(${version})`,
    target: target,
 };

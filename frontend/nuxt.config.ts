@@ -39,12 +39,26 @@ export default defineNuxtConfig({
    runtimeConfig: {
       public: {
          apiBaseUrl: deployment.baseURL,
+         // A visitor without a session is signed in as the shared demo account and lands on the
+         // Manage Subjects page; set AUTO_DEMO_LOGIN=false to always show the login page instead
+         autoDemoLogin: process.env.AUTO_DEMO_LOGIN !== "false",
          version: "0.0.1",
+      },
+   },
+
+   // Same-origin API in development, so the HttpOnly refresh cookie needs no cross-site rules
+   nitro: {
+      devProxy: {
+         "/api/v1": { target: `${deployment.apiProxyTarget}/api/v1`, changeOrigin: true },
       },
    },
 
    devServer: {
       host: "0.0.0.0",
+   },
+
+   ui: {
+      safelistColors: ["green", "amber", "red", "blue"],
    },
 
    tailwindcss: {
@@ -58,5 +72,5 @@ export default defineNuxtConfig({
    plugins: [
       '~/plugins/axios.js'
    ],
-   
+
 });

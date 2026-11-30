@@ -1,8 +1,8 @@
 <template>
   <div class="flex items-center justify-center space-x-4 z-10 rounded-full bg-white border-[0.5px] border-solid border-[gainsboro]">
     <div class="relative flex items-center">
-      <input type="checkbox" id="toggle" class="sr-only" v-model="isChecked" />
-      <label for="toggle" class="flex items-center cursor-pointer ">
+      <input type="checkbox" :id="toggleId" class="sr-only" v-model="isChecked" />
+      <label :for="toggleId" class="flex items-center cursor-pointer ">
         <div class="flex items-center space-x-1 p-[3px]">
           <div :class="[
             'rounded-full transition-all duration-300 w-[36px] h-[36px] flex justify-center items-center',
@@ -26,16 +26,20 @@
 </template>
 
 <script setup>
-
-const lang = localStorage.getItem('lang') || ''
-const isChecked = ref(lang === 'en' ? true : false);
-
 const { locale, setLocale } = useI18n();
+const toggleId = useId();
 
-watch(isChecked, (newValue) => {
-  const lang = newValue ? 'en' : 'th'
-  setLocale(lang)
-  localStorage.setItem('lang', lang)
+// Follows the active locale, which i18n may have picked from the browser language on the first visit
+const isChecked = computed({
+  get: () => locale.value === 'en',
+  set: (value) => {
+    const lang = value ? 'en' : 'th';
+    setLocale(lang);
+    try {
+      localStorage.setItem('lang', lang);
+    } catch {
+      // The choice still applies for this visit
+    }
+  },
 });
-
 </script>

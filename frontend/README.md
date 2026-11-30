@@ -1,65 +1,27 @@
-# Mula: Mahidol University Learning Assistant
+# MULA — web app
 
-A **centralized academic portal** for Mahidol University, built with Nuxt 3.  
-The platform features a **comprehensive course catalog**, an **interactive GPA calculator**, and a **university news feed**, all designed to streamline the student experience with a clean and modern interface.
+Nuxt 3 (SPA) front end of MULA. The project overview, backend flow and setup are in the
+[root README](../README.md).
 
----
+```bash
+npm install
+npm run dev        # http://localhost:3000, proxies /api/v1 to the API on :4100
+```
 
-<p align="center">
-  <a href="screenshots/sc1.png" target="_blank">
-    <img src="screenshots/sc1.png" width="45%" hspace="5" />
-  </a>
-  <a href="screenshots/sc2.png" target="_blank">
-    <img src="screenshots/sc2.png" width="45%" hspace="5" />
-  </a>
-</p>
+| Variable | Default | |
+| --- | --- | --- |
+| `API_PROXY_TARGET` | `http://localhost:4100` | Where the dev server forwards `/api/v1` |
+| `API_ORIGIN` | empty (same origin) | API origin baked into a build, e.g. `https://api.example.com` |
+| `AUTO_DEMO_LOGIN` | `true` | `false` sends visitors without a session to the login page instead of the demo account |
+| `TARGET` | `dev` | `dev`, `stg`, `uat` or `prd`, shown as the version on the login page |
 
----
+## Where things are
 
-## 🚀 Features
-
-- **Course Catalog**: Browse and filter courses by faculty, level, or search terms
-- **GPA Calculator**: Interactive tool for calculating and projecting academic performance
-- **University News Feed**: Dedicated section for official announcements and updates
-- **State Management**: Centralized state management for a seamless user experience using Pinia
-- **Design System**: Reusable Vue 3 UI components
-  - Header, Footer, Card, Button
-  - Layout components, Form elements
-- **Responsive UI** built with Tailwind CSS
-- **Type-Safe Development** with TypeScript
-
----
-
-## 🛠 Tech Stack
-
-- **Framework:** Nuxt 3
-- **UI Library:** Vue 3
-- **Language:** TypeScript
-- **State Management:** Pinia
-- **Styling:** Tailwind CSS
-- **Developer Tools:** ESLint
-
----
-
-## ⚙️ Installation
-
-1.  Clone the repository
-
-    ```bash
-    git clone https://github.com/nithasp/mula-mahidol.git
-    cd mula-mahidol
-    ```
-
-2.  Install dependencies
-
-    ```bash
-    npm install
-    ```
-
-3.  Run the development server
-
-    ```bash
-    npm run dev
-    ```
-
-4.  Open your browser and navigate to [http://localhost:3000](http://localhost:3000)
+| | |
+| --- | --- |
+| `stores/auth.ts` | Session: access token in memory, refresh through the HttpOnly cookie, guest (demo) entry, logout |
+| `middleware/auth.global.ts` | Signs a visitor without a session in as the demo account; keeps the login page for signed-out users |
+| `plugins/axios.js` | Adds the access token to every call, renews it once on a 401, then retries |
+| `core/services/` | One composable per API area; `graphql.ts` posts GraphQL through the same client |
+| `composables/useLookups.ts` | Option lists (terms, subjects, instructors, rooms…) fetched once and shared |
+| `pages/` | Manage Subjects, Schedule (timetable), Evaluation (list + grade sheet), Student Schedule, Login |

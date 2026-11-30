@@ -25,7 +25,8 @@ watch(
 );
 
 const changeCheckbox = (value) => {
+   checkedValue.value = value;
    emit("update:modelValue", value);
-   props.onChange(value)
+   props.onChange?.(value);
 };
 </script>

@@ -1,0 +1,26 @@
+export type ErrorCode =
+  | 'bad_request'
+  | 'invalid_request'
+  | 'no_token'
+  | 'token_expired'
+  | 'token_invalid'
+  | 'invalid_credentials'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'schedule_conflict'
+  | 'locked'
+  | 'incomplete_scores'
+  | 'rate_limited'
+  | 'payload_too_large'
+  | 'unsupported_file'
+  | 'internal_error';
+
+export type ErrorDetails = Record<string, unknown>;
+
+export interface HandledError {
+  statusCode: number;
+  message: string;
+  code: ErrorCode;
+  details?: ErrorDetails;
+}

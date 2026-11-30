@@ -1,0 +1,693 @@
+openapi: 3.1.0
+info:
+  title: MULA API — REST
+  version: 1.0.0
+  description: |
+    REST half of the MULA API (teaching schedule and grading for the Faculty of Liberal Arts, Mahidol University).
+    Every route except sign-in needs `Authorization: Bearer <accessToken>`. The refresh token travels in an
+    HttpOnly cookie on `/api/v1/auth` only.
+
+    The same data is available through GraphQL at `/api/v1/graphql`; explore it with Altair at `/altair/`.
+
+    **Try it:** call `POST /auth/demo`, copy `data.accessToken`, then press **Authorize**.
+servers:
+  - url: /api/v1
+tags:
+  - name: Auth
+  - name: Profile
+  - name: Lookups
+  - name: Master data
+    description: Subjects, subject groups, curricula, branches, classrooms, instructors and terms behind every form
+  - name: Sections
+    description: Manage Subjects — one class group of a subject in a term
+  - name: Timetable
+  - name: Evaluations
+    description: Grade entry, submission and review
+security:
+  - bearer: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Create an account and sign in
+      description: The role comes from `REGISTER_ROLE` (staff or teacher), never from the request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, minLength: 3, maxLength: 100, example: new.officer }
+                password: { type: string, minLength: 8, maxLength: 128, example: a-good-password }
+                firstName: { type: string, example: Somsri }
+                lastName: { type: string, example: Jaidee }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Sign in with a username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, example: teacher01 }
+                password: { type: string, example: mula-teacher-2569 }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/demo:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Guest entry — sign in as the shared demo officer without a password
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '404': { $ref: '#/components/responses/Error' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Exchange the refresh cookie for a new access token (the cookie rotates)
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      security: []
+      summary: End this session and clear the cookie
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: End every session of the account
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: The signed-in account
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties: { data: { $ref: '#/components/schemas/User' } }
+
+  /users/me:
+    patch:
+      tags: [Profile]
+      summary: Change the display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName]
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+      responses:
+        '200': { description: The updated account }
+  /users/me/avatar:
+    put:
+      tags: [Profile]
+      summary: Upload or replace the profile photo (PNG, JPEG or WebP, 5 MB)
+      description: Stored through the storage service — local disk or Cloudflare R2. The type is read from the file's bytes.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: The updated account with its new `avatarUrl` }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Profile]
+      summary: Remove the profile photo
+      responses:
+        '200': { description: The updated account }
+  /users/{id}/avatar:
+    get:
+      tags: [Profile]
+      summary: Read a profile photo
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: The image
+          content:
+            image/*: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /lookups:
+    get:
+      tags: [Lookups]
+      summary: Every option list for the forms and filters
+      responses:
+        '200': { description: Terms, curricula, branches, subject groups, teachers, classrooms, subjects, grade levels, days }
+
+  /master-data/{kind}:
+    parameters: [{ $ref: '#/components/parameters/Kind' }]
+    get:
+      tags: [Master data]
+      summary: A page of records of one kind, each with how many records use it
+      parameters:
+        - { name: search, in: query, description: Code or name in either language (a year for terms), schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of records
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          data: { type: array, items: { $ref: '#/components/schemas/MasterRecord' } }
+                          totalItems: { type: integer }
+                          totalPages: { type: integer }
+                          page: { type: integer }
+                          limit: { type: integer }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Master data]
+      summary: Add a record (officers)
+      description: A duplicate code answers 409 `conflict` with `details.field` naming the input that clashed.
+      requestBody: { $ref: '#/components/requestBodies/MasterDataInput' }
+      responses:
+        '201': { description: The new record }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /master-data/{kind}/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Kind'
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Master data]
+      summary: One record
+      responses:
+        '200': { description: The record }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Master data]
+      summary: Edit a record (officers)
+      description: |
+        Saving a term with `isCurrent: true` makes the previous current term step down. A classroom cannot
+        shrink below the students of a section already planned in it (409, `details.field: capacity`).
+      requestBody: { $ref: '#/components/requestBodies/MasterDataInput' }
+      responses:
+        '200': { description: The updated record }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Master data]
+      summary: Delete an unused record (officers)
+      description: Refused with 409 `conflict` and `details.usageCount` while any section, subject, student or account still refers to it.
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /sections:
+    get:
+      tags: [Sections]
+      summary: List sections (Manage Subjects, Student Schedule)
+      parameters:
+        - $ref: '#/components/parameters/AcademicYear'
+        - $ref: '#/components/parameters/Semester'
+        - { name: termId, in: query, schema: { type: integer } }
+        - { name: curriculumId, in: query, schema: { type: integer } }
+        - { name: branchId, in: query, schema: { type: integer } }
+        - { name: subjectGroupId, in: query, schema: { type: integer } }
+        - { name: gradeLevel, in: query, schema: { type: integer, minimum: 1, maximum: 6 } }
+        - { name: teacherId, in: query, schema: { type: integer } }
+        - { name: classroomId, in: query, schema: { type: integer } }
+        - { name: search, in: query, description: Subject code, subject name or instructor, schema: { type: string } }
+        - { name: scheduled, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [subject, schedule, updated], default: subject } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of sections
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          data: { type: array, items: { $ref: '#/components/schemas/Section' } }
+                          totalItems: { type: integer }
+                          totalPages: { type: integer }
+                          page: { type: integer }
+                          limit: { type: integer }
+    post:
+      tags: [Sections]
+      summary: Open a section (officers)
+      description: Students of its grade levels are enrolled up to the seat count, standing in for the registration system.
+      requestBody: { $ref: '#/components/requestBodies/SectionInput' }
+      responses:
+        '201': { description: The new section }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /sections/export:
+    get:
+      tags: [Sections]
+      summary: Download the filtered list as CSV (UTF-8, opens in Excel)
+      parameters:
+        - $ref: '#/components/parameters/AcademicYear'
+        - $ref: '#/components/parameters/Semester'
+        - { name: lang, in: query, schema: { type: string, enum: [th, en], default: th } }
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv: { schema: { type: string } }
+  /sections/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Sections]
+      summary: One section
+      responses:
+        '200': { description: The section }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Sections]
+      summary: Edit a section (officers; refused with 409 locked once its grades are submitted)
+      requestBody: { $ref: '#/components/requestBodies/SectionInput' }
+      responses:
+        '200': { description: The updated section }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Sections]
+      summary: Delete a section (officers)
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '409': { $ref: '#/components/responses/Error' }
+  /sections/{id}/schedule:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Timetable]
+      summary: Place a section on the timetable, or move it
+      description: |
+        Refused with `409 schedule_conflict` when the instructor or the room is already booked; `details.conflicts`
+        names the colliding classes. PostgreSQL exclusion constraints enforce the same rule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dayOfWeek, startTime, endTime]
+              properties:
+                dayOfWeek: { type: integer, minimum: 1, maximum: 7, description: 1 = Monday }
+                startTime: { type: string, example: '08:30' }
+                endTime: { type: string, example: '11:30' }
+                classroomId: { type: integer, description: Move to another room at the same time }
+      responses:
+        '200': { description: The section with its new schedule }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Timetable]
+      summary: Take a section off the timetable
+      responses:
+        '200': { description: The section without a schedule }
+  /schedule:
+    get:
+      tags: [Timetable]
+      summary: Weekly timetable of a term
+      parameters:
+        - $ref: '#/components/parameters/AcademicYear'
+        - $ref: '#/components/parameters/Semester'
+        - { name: view, in: query, schema: { type: string, enum: [all, teacher, classroom, grade_level], default: all } }
+        - { name: teacherId, in: query, schema: { type: integer } }
+        - { name: classroomId, in: query, schema: { type: integer } }
+        - { name: gradeLevel, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Scheduled and unscheduled sections with the teaching load }
+
+  /evaluations:
+    get:
+      tags: [Evaluations]
+      summary: Grading sheets (a teacher sees only their own sections)
+      parameters:
+        - $ref: '#/components/parameters/AcademicYear'
+        - $ref: '#/components/parameters/Semester'
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/EvaluationStatus' } }
+        - { name: teacherId, in: query, schema: { type: integer } }
+        - { name: search, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { description: A page of sheets with grading progress }
+  /evaluations/summary:
+    get:
+      tags: [Evaluations]
+      summary: Number of sheets in each status
+      parameters:
+        - $ref: '#/components/parameters/AcademicYear'
+        - $ref: '#/components/parameters/Semester'
+      responses:
+        '200': { description: Counts by status }
+  /evaluations/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Evaluations]
+      summary: A grading sheet with students, statistics, history, files and permissions
+      responses:
+        '200': { description: The sheet }
+        '404': { $ref: '#/components/responses/Error' }
+  /evaluations/{id}/scores:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Evaluations]
+      summary: Save scores (and weights) as a draft
+      description: Each component is scored out of its weight; totals and grades (A–F, Mahidol scale) are computed by the API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scores]
+              properties:
+                weights:
+                  type: object
+                  properties:
+                    attendance: { type: integer, example: 10 }
+                    assignment: { type: integer, example: 20 }
+                    midterm: { type: integer, example: 30 }
+                    final: { type: integer, example: 40 }
+                scores:
+                  type: array
+                  items:
+                    type: object
+                    required: [enrollmentId, attendance, assignment, midterm, final]
+                    properties:
+                      enrollmentId: { type: integer }
+                      attendance: { type: [number, 'null'] }
+                      assignment: { type: [number, 'null'] }
+                      midterm: { type: [number, 'null'] }
+                      final: { type: [number, 'null'] }
+      responses:
+        '200': { description: The updated sheet }
+        '409': { $ref: '#/components/responses/Error' }
+  /evaluations/{id}/submit:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Evaluations]
+      summary: Submit for approval (every student needs all four scores)
+      responses:
+        '200': { description: The submitted sheet }
+        '409': { $ref: '#/components/responses/Error' }
+  /evaluations/{id}/approve:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Evaluations]
+      summary: Approve submitted grades (officers)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { comment: { type: string } } }
+      responses:
+        '200': { description: The approved sheet }
+  /evaluations/{id}/return:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Evaluations]
+      summary: Return submitted grades for revision (officers; a comment is required)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [comment], properties: { comment: { type: string } } }
+      responses:
+        '200': { description: The returned sheet }
+  /evaluations/{id}/export:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Evaluations]
+      summary: Download the grade sheet as CSV
+      responses:
+        '200': { description: CSV file, content: { text/csv: { schema: { type: string } } } }
+  /evaluations/{id}/attachments:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Evaluations]
+      summary: Attach a file, e.g. the TQF.5 course report (PDF, Word, Excel, PNG, JPEG; 20 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201': { description: The attachment with its `downloadUrl` }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+  /evaluations/{id}/attachments/{attachmentId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - { name: attachmentId, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Evaluations]
+      summary: Download an attachment (streamed from storage behind the access token)
+      responses:
+        '200': { description: The file }
+    delete:
+      tags: [Evaluations]
+      summary: Remove an attachment
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+    AcademicYear: { name: academicYear, in: query, description: Thai Buddhist year, schema: { type: integer, example: 2569 } }
+    Semester: { name: semester, in: query, schema: { type: integer, enum: [1, 2, 3] } }
+    Kind:
+      name: kind
+      in: path
+      required: true
+      schema: { type: string, enum: [subjects, subject-groups, curricula, branches, classrooms, teachers, terms] }
+  requestBodies:
+    MasterDataInput:
+      required: true
+      description: The shape follows the kind in the path.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - title: subjects
+                type: object
+                required: [codeTh, codeEn, nameTh, nameEn, credits, curriculumId, branchId, subjectGroupId]
+                properties:
+                  codeTh: { type: string, maxLength: 20, example: ศศภว101 }
+                  codeEn: { type: string, maxLength: 20, example: LAVN101 }
+                  nameTh: { type: string, example: ภาษาเวียดนาม 1 }
+                  nameEn: { type: string, example: Vietnamese I }
+                  credits: { type: integer, minimum: 0, maximum: 12, example: 3 }
+                  creditPattern: { type: string, description: Lecture-lab-self study hours, example: 2-2-5 }
+                  curriculumId: { type: integer, example: 1 }
+                  branchId: { type: integer, example: 1 }
+                  subjectGroupId: { type: integer, example: 3 }
+              - title: subject-groups
+                type: object
+                required: [code, nameTh, nameEn, color]
+                properties:
+                  code: { type: string, maxLength: 20, example: SEA }
+                  nameTh: { type: string, example: กลุ่มวิชาภาษาเอเชียตะวันออกเฉียงใต้ }
+                  nameEn: { type: string, example: Southeast Asian Languages }
+                  color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', example: '#DB2777' }
+              - title: curricula, branches
+                type: object
+                required: [code, nameTh, nameEn]
+                properties:
+                  code: { type: string, maxLength: 20 }
+                  nameTh: { type: string }
+                  nameEn: { type: string }
+              - title: classrooms
+                type: object
+                required: [code, nameTh, nameEn, capacity, roomType]
+                properties:
+                  code: { type: string, maxLength: 20, example: LA-310 }
+                  nameTh: { type: string }
+                  nameEn: { type: string }
+                  buildingTh: { type: string }
+                  buildingEn: { type: string }
+                  capacity: { type: integer, minimum: 1, maximum: 999, example: 40 }
+                  roomType: { type: string, enum: [lecture, computer, language_lab, meeting] }
+              - title: teachers
+                type: object
+                required: [code, firstNameTh, lastNameTh, firstNameEn, lastNameEn, maxWeeklyHours]
+                properties:
+                  code: { type: string, maxLength: 20, example: T019 }
+                  titleTh: { type: string, example: อ.ดร. }
+                  titleEn: { type: string, example: Dr. }
+                  firstNameTh: { type: string }
+                  lastNameTh: { type: string }
+                  firstNameEn: { type: string }
+                  lastNameEn: { type: string }
+                  email: { type: [string, 'null'], format: email }
+                  maxWeeklyHours: { type: integer, minimum: 1, maximum: 60, example: 15 }
+              - title: terms
+                type: object
+                required: [academicYear, semester]
+                properties:
+                  academicYear: { type: integer, description: Thai Buddhist year, example: 2570 }
+                  semester: { type: integer, enum: [1, 2, 3] }
+                  startDate: { type: [string, 'null'], format: date }
+                  endDate: { type: [string, 'null'], format: date }
+                  isCurrent: { type: boolean, default: false }
+    SectionInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [termId, subjectId, gradeLevels, studentsCount, classroomId, teacherId, weeklyHours]
+            properties:
+              termId: { type: integer, example: 7 }
+              subjectId: { type: integer, example: 1 }
+              subjectGroupId: { type: [integer, 'null'], description: Defaults to the subject's group }
+              classGroup: { type: [integer, 'null'], minimum: 1, maximum: 99 }
+              autoClassGroup: { type: boolean, description: Number the class group automatically }
+              gradeLevels: { type: array, items: { type: integer }, example: [1, 2] }
+              studentsCount: { type: integer, example: 40 }
+              classroomId: { type: integer, example: 3 }
+              teacherId: { type: integer, example: 1 }
+              weeklyHours: { type: number, example: 3 }
+              note: { type: [string, 'null'] }
+  responses:
+    Session:
+      description: Signed in. The refresh token is set as an HttpOnly cookie.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+                      accessToken: { type: string }
+    Empty:
+      description: OK
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Envelope:
+      type: object
+      properties:
+        status: { type: integer }
+        message: { type: string }
+        data: {}
+    Error:
+      type: object
+      properties:
+        status: { type: integer, example: 409 }
+        message: { type: string }
+        data: { type: 'null' }
+        code:
+          type: string
+          enum: [bad_request, invalid_request, no_token, token_expired, token_invalid, invalid_credentials, forbidden, not_found, conflict, schedule_conflict, locked, incomplete_scores, rate_limited, payload_too_large, unsupported_file, internal_error]
+        details: { type: object }
+    EvaluationStatus:
+      type: string
+      enum: [not_started, draft, submitted, approved, returned]
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [admin, staff, teacher] }
+        teacherId: { type: [integer, 'null'] }
+        avatarUrl: { type: [string, 'null'] }
+        isDemo: { type: boolean }
+        permissions:
+          type: object
+          properties:
+            manageSections: { type: boolean }
+            reviewEvaluations: { type: boolean }
+            gradeAllSections: { type: boolean }
+            manageMasterData: { type: boolean }
+    MasterRecord:
+      type: object
+      description: The record's own fields (as in /lookups) plus its usage count
+      properties:
+        id: { type: integer }
+        usageCount: { type: integer, description: Records that refer to this one; only an unused record can be deleted }
+      additionalProperties: true
+    Section:
+      type: object
+      properties:
+        id: { type: integer }
+        term: { type: object }
+        subject: { type: object }
+        subjectGroup: { type: object }
+        classGroup: { type: integer }
+        gradeLevels: { type: array, items: { type: integer } }
+        studentsCount: { type: integer }
+        enrolledCount: { type: integer }
+        classroom: { type: [object, 'null'] }
+        teacher: { type: object }
+        weeklyHours: { type: number }
+        note: { type: [string, 'null'] }
+        schedule:
+          type: [object, 'null']
+          properties:
+            dayOfWeek: { type: integer }
+            startTime: { type: string }
+            endTime: { type: string }
+        evaluationStatus: { $ref: '#/components/schemas/EvaluationStatus' }
+        locked: { type: boolean }

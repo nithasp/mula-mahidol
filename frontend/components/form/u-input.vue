@@ -1,5 +1,5 @@
 <template>
-   <UFormGroup :label="label" :name="name" :error="error">
+   <UFormGroup :label="label" :name="name" :error="error" :required="required">
       <template #default="{ error }">
          <UInput
             v-if="!isView"
@@ -79,6 +79,7 @@ const props = defineProps({
    },
    helpText: String,
    float: Boolean,
+   required: Boolean,
 });
 // Define the internal state for the component
 const internalValue = ref(props.modelValue);

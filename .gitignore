@@ -1,0 +1,3 @@
+# OS metadata. frontend/ and backend/ have their own .gitignore; this catches the repository root.
+.DS_Store
+Thumbs.db

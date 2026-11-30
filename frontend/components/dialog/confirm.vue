@@ -15,7 +15,8 @@
          <img v-else-if="icon === 'refresh'" :src="RefreshIcon" alt="Icon Refresh" class="w-12 h-12 m-auto" />
          <div :class="[`${descriptionWrapperClass}`]" class="text-center mt-5">
             <div class="text-gray-900 text-lg font-kanit-semibold mb-1">{{ title || "-" }}</div>
-            <p class="text-gray-500 text-sm" v-if="desc" v-html="desc"></p>
+            <!-- Plain text: descriptions carry names staff type in, such as a subject or a room -->
+            <p class="text-gray-500 text-sm" v-if="desc">{{ desc }}</p>
          </div>
 
          <div :class="[`${buttonWrapperClass}`]" class="mt-8 flex justify-between flex-wrap gap-y-3">
@@ -25,7 +26,7 @@
                variant="solid"
                :label="labelCancel || $t('close')"
                block
-               class="rounded-lg w-full sm:w-[170px] border border-gray-100 outline-none text-white"
+               class="rounded-lg w-full sm:w-[170px] outline-none !bg-white [&_span]:!text-grayy-400 border border-grayy-100 hover:!bg-grayy-50"
                @click="dialogCancel(false)"
                ref="removeAutoFocus"
             />
@@ -35,7 +36,7 @@
                variant="solid"
                :label="labelConfirm || 'ตกลง'"
                block
-               class="rounded-lg w-full sm:w-[170px]"
+               :class="['rounded-lg w-full sm:w-[170px]', colorConfirm === 'red' ? '!bg-error-600 hover:!bg-error-700' : '']"
                @click="dialogConfirm"
             />
          </div>

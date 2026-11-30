@@ -6,6 +6,31 @@ export default defineAppConfig({
       notifications: {
          position: "top-0 bottom-auto",
       },
+      notification: {
+         default: {
+            // The global button base forces a gold fill; keep the toast's close "×" a quiet gray icon instead.
+            closeButton: {
+               class: "!bg-transparent hover:!bg-grayy-50 [&_span]:!text-grayy-75 [&:hover_span]:!text-grayy-400 rounded-md p-0.5",
+            },
+         },
+      },
+      pagination: {
+         default: {
+            // Page buttons would otherwise inherit the global gold fill — keep only the current page gold.
+            activeButton: {
+               class: "!bg-primaryy-500 hover:!bg-primaryy-500 [&_span]:!text-white ring-1 ring-inset ring-primaryy-500",
+            },
+            inactiveButton: {
+               class: "!bg-white hover:!bg-[#FBF6EA] [&_span]:!text-grayy-400 [&:hover_span]:!text-primaryy-500 ring-1 ring-inset ring-grayy-100",
+            },
+            prevButton: {
+               class: "rtl:[&_span:first-child]:rotate-180 !bg-white hover:!bg-[#FBF6EA] disabled:!bg-white [&_span]:!text-grayy-400 [&:not(:disabled):hover_span]:!text-primaryy-500 [&:disabled_span]:!text-grayy-100 ring-1 ring-inset ring-grayy-100",
+            },
+            nextButton: {
+               class: "rtl:[&_span:last-child]:rotate-180 !bg-white hover:!bg-[#FBF6EA] disabled:!bg-white [&_span]:!text-grayy-400 [&:not(:disabled):hover_span]:!text-primaryy-500 [&:disabled_span]:!text-grayy-100 ring-1 ring-inset ring-grayy-100",
+            },
+         },
+      },
       formGroup: {
          label: {
             base: "font-kanit-medium text-grayy-400",

@@ -2,7 +2,7 @@
    <UFormGroup :label="label" :name="name" :error="error">
       <template #default="{ error }">
          <UInput size="md" variant="outline" :placeholder="placeholder" color="search" v-model="internalValue"
-            :type="isPasswordDisplay ? 'text' : 'password'" :disabled="disabled" @blur="onBlur">
+            :type="isPasswordDisplay ? 'text' : 'password'" :disabled="disabled" :autocomplete="autocomplete" @blur="onBlur">
             <template v-if="customIcon" #leading>
                <NuxtIcon :name="customIcon" size="xl" />
             </template>
@@ -10,9 +10,6 @@
                <NuxtIcon :name="isPasswordDisplay ? 'eye-crossed' : 'eye'" color="text-grayy-75"
                   class="cursor-pointer pointer-events-auto" @click="isPasswordDisplay = !isPasswordDisplay" />
             </template>
-            <!-- <template v-if="error" #trailing>
-                    <NuxtIcon name="exclamation" color="text-error-500" />
-            </template> -->
          </UInput>
       </template>
    </UFormGroup>
@@ -30,19 +27,25 @@ const props = defineProps({
    name: String,
    label: String,
    disabled: Boolean,
+   autocomplete: { type: String, default: "current-password" },
    error: {
       type: [String, Boolean],
       default: "",
    },
    onBlur: Function
 });
-// Define the internal state for the component
 const internalValue = ref(props.modelValue);
 
-// Emit the changes back to the parent component
 const emit = defineEmits(["update:modelValue"]);
 watch(internalValue, (newValue) => {
    emit("update:modelValue", newValue);
 });
+
+watch(
+   () => props.modelValue,
+   (newValue) => {
+      internalValue.value = newValue;
+   }
+);
 </script>
 <style scoped></style>

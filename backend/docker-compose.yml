@@ -1,0 +1,35 @@
+name: mula-mahidol
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: mula-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: mula_user
+      POSTGRES_PASSWORD: mula_pass
+      POSTGRES_DB: mula_dev
+    ports:
+      # Published to this machine only, so the database is not reachable from the local network
+      - '127.0.0.1:5436:5432'
+    volumes:
+      - mula_postgres17_data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mula_user -d mula_dev']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  adminer:
+    image: adminer
+    container_name: mula-adminer
+    restart: always
+    ports:
+      - '127.0.0.1:8083:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  mula_postgres17_data:
